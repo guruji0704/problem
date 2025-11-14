@@ -65,7 +65,7 @@
           'Elixir.PrzmaWeb.Gettext','Elixir.PrzmaWeb.HealthController',
           'Elixir.PrzmaWeb.Layouts','Elixir.PrzmaWeb.MemberChannel',
           'Elixir.PrzmaWeb.MemberController','Elixir.PrzmaWeb.MemberView',
-          'Elixir.PrzmaWeb.MessageController',
+          'Elixir.PrzmaWeb.MessageController','Elixir.PrzmaWeb.OTPVerifyLive',
           'Elixir.PrzmaWeb.Plugs.AuthMiddleware',
           'Elixir.PrzmaWeb.Plugs.CorsMiddleware',
           'Elixir.PrzmaWeb.Plugs.RateLimiter',
