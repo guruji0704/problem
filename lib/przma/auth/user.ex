@@ -1,6 +1,6 @@
 defmodule Przma.Auth.User do
   @moduledoc """
-  User schema and functions with extended fields.
+  User schema and functions with extended fields including OTP support.
   """
 
   use Ecto.Schema
@@ -22,7 +22,7 @@ defmodule Przma.Auth.User do
     field :tenant_id, :binary_id
     field :status, Ecto.Enum, values: [:active, :inactive, :suspended], default: :active
 
-    # New additional fields
+    # Additional fields
     field :deleted_at, :utc_datetime
     field :is_active, :boolean, default: true
     field :is_verified, :boolean, default: false
@@ -33,13 +33,20 @@ defmodule Przma.Auth.User do
     field :mfa_enabled, :boolean, default: false
     field :mfa_secret, :string
 
+    # OTP fields
+    field :otp_code, :string
+    field :otp_expires_at, :utc_datetime
+    field :otp_used, :boolean, default: false
+
     many_to_many :roles, Przma.Auth.Role, join_through: "user_roles"
     has_many :sessions, Przma.Auth.Session
 
     timestamps(type: :utc_datetime, inserted_at: :created_at, updated_at: :updated_at)
   end
 
-  # Updated registration changeset
+  @doc """
+  Registration changeset for new user creation.
+  """
   def registration_changeset(user, attrs) do
     user
     |> cast(attrs, [
@@ -63,12 +70,62 @@ defmodule Przma.Auth.User do
     |> hash_password()
   end
 
+  @doc """
+  Standard changeset for user creation and updates.
+  """
+  def changeset(user, attrs) do
+    user
+    |> cast(attrs, [
+      :first_name,
+      :last_name,
+      :username,
+      :email,
+      :password,
+      :password_confirmation,
+      :is_verified,
+      :is_active,
+      :tenant_id
+    ])
+    |> validate_required([:email, :password])
+    |> validate_format(:email, ~r/^[^\s]+@[^\s]+\.[^\s]+$/, message: "must be a valid email")
+    |> validate_length(:password, min: 8)
+    |> validate_password_strength()
+    |> validate_password_confirmation()
+    |> unique_constraint(:username)
+    |> unique_constraint(:email)
+    |> put_default_values()
+    |> hash_password()
+  end
+
+  @doc """
+  Changeset for updating OTP information.
+  """
+  def otp_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:otp_code, :otp_expires_at, :otp_used])
+    |> validate_required([:otp_code, :otp_expires_at])
+  end
+
+  @doc """
+  Changeset for marking OTP as used.
+  """
+  def mark_otp_used_changeset(user) do
+    change(user, otp_used: true)
+  end
+
+  @doc """
+  Changeset for verifying user account.
+  """
+  def verify_user_changeset(user) do
+    change(user, is_verified: true)
+  end
+
   # Default values
   defp put_default_values(changeset) do
     changeset
     |> put_change(:is_active, true)
     |> put_change(:is_verified, false)
-    |> put_change(:auth_provider, "local")
+    |> put_change(:auth_provider, get_field(changeset, :auth_provider) || "local")
     |> put_change(:failed_login_attempts, 0)
   end
 

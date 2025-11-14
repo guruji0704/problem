@@ -159,6 +159,7 @@ defmodule PrzmaWeb.Router do
     live "/auth/login", AuthLive.Login
     live "/auth/register", AuthLive.Register
     live "/auth/reset-password", AuthLive.ResetPassword
+    live "/otp_verify/:user_id", OTPVerifyLive, :show 
     live "/dashboard", DashboardLive, :index
 
   end

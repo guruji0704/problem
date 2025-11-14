@@ -3,19 +3,10 @@ defmodule PrzmaWeb.AuthLive.Register do
   use PrzmaWeb, :live_view
   import PrzmaWeb.CoreComponents
 
-  alias Przma.Auth
-  alias Przma.AuditLog
+  alias Przma.Accounts
 
   @impl true
   def mount(_params, _session, socket) do
-    # Store connect info during mount for later use
-    peer_data = get_connect_info(socket, :peer_data)
-    ip_address = if peer_data && peer_data.address do
-      peer_data.address |> :inet.ntoa() |> to_string()
-    else
-      "unknown"
-    end
-
     {:ok,
      socket
      |> assign(:page_title, "Sign Up")
@@ -28,9 +19,7 @@ defmodule PrzmaWeb.AuthLive.Register do
        "password_confirmation" => ""
      }, as: :register))
      |> assign(:errors, %{})
-     |> assign(:loading, false)
-     |> assign(:ip_address, ip_address)
-     |> assign(:user_agent, get_connect_info(socket, :user_agent) || "unknown")}
+     |> assign(:loading, false)}
   end
 
   @impl true
@@ -43,29 +32,29 @@ defmodule PrzmaWeb.AuthLive.Register do
   def handle_event("submit", %{"register" => params}, socket) do
     socket = assign(socket, :loading, true)
 
-    context = %{
-      ip_address: socket.assigns.ip_address,
-      user_agent: socket.assigns.user_agent
-    }
-
-    case Auth.register(params) do
+    case Accounts.create_user(params) do
       {:ok, user} ->
-        # Log registration
-        AuditLog.log_action(user, :register, :user, user.id, context)
+        # Generate OTP
+        code = :rand.uniform(899_999) + 100_000 |> Integer.to_string()
+        now = DateTime.truncate(DateTime.utc_now(), :second)
+        expires_at = DateTime.add(now, 300) # 5 minutes
 
-        # Auto-login after registration
-        case Auth.authenticate(user.username, params["password"]) do
-          {:ok, _user, tokens} ->
+        case Accounts.update_user_otp(user, code, expires_at) do
+          {:ok, updated_user} ->
+            # Send OTP email
+            Accounts.send_otp_email(updated_user, code)
+
             {:noreply,
              socket
-             |> put_flash(:info, "Account created successfully! Welcome #{user.username}!")
-             |> push_navigate(to: ~p"/dashboard?token=#{tokens.access_token}")}
+             |> put_flash(:info, "Account created! OTP sent to your email for verification.")
+             |> push_navigate(to: ~p"/otp_verify/#{user.id}")}
 
-          _ ->
+          {:error, _changeset} ->
             {:noreply,
              socket
-             |> put_flash(:info, "Account created! Please sign in.")
-             |> push_navigate(to: ~p"/auth/login")}
+             |> assign(:loading, false)
+             |> assign(:errors, %{general: ["Failed to generate OTP. Please try again."]})
+             |> put_flash(:error, "Failed to generate OTP")}
         end
 
       {:error, %Ecto.Changeset{} = changeset} ->
