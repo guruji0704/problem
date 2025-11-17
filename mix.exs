@@ -108,6 +108,8 @@ defmodule Przma.MixProject do
       # Email (optional - choose one)
       {:swoosh, "~> 1.11"},
       # {:bamboo, "~> 2.2"},
+      {:plug, "~> 1.15"},
+      {:multipart, "~> 0.4"},
 
       # Rate Limiting
       {:hammer, "~> 6.1"},

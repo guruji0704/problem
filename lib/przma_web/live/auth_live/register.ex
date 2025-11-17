@@ -4,6 +4,7 @@ defmodule PrzmaWeb.AuthLive.Register do
   import PrzmaWeb.CoreComponents
 
   alias Przma.Accounts
+  require Logger
 
   @impl true
   def mount(_params, _session, socket) do
@@ -34,22 +35,29 @@ defmodule PrzmaWeb.AuthLive.Register do
 
     case Accounts.create_user(params) do
       {:ok, user} ->
-        # Generate OTP
-        code = :rand.uniform(899_999) + 100_000 |> Integer.to_string()
-        now = DateTime.truncate(DateTime.utc_now(), :second)
-        expires_at = DateTime.add(now, 300) # 5 minutes
-
-        case Accounts.update_user_otp(user, code, expires_at) do
+        # Generate OTP using the Accounts context function
+        case Accounts.generate_and_update_otp(user) do
           {:ok, updated_user} ->
-            # Send OTP email
-            Accounts.send_otp_email(updated_user, code)
+            # Send OTP email - the code is already in updated_user.otp_code
+            case Accounts.send_otp_email(updated_user, updated_user.otp_code) do
+              :ok ->
+                Logger.info("OTP sent successfully to user #{user.id}")
+                {:noreply,
+                 socket
+                 |> put_flash(:info, "Account created! OTP sent to your email for verification.")
+                 |> push_navigate(to: ~p"/otp_verify/#{user.id}")}
 
-            {:noreply,
-             socket
-             |> put_flash(:info, "Account created! OTP sent to your email for verification.")
-             |> push_navigate(to: ~p"/otp_verify/#{user.id}")}
+              {:error, reason} ->
+                Logger.error("Failed to send OTP email: #{inspect(reason)}")
+                {:noreply,
+                 socket
+                 |> assign(:loading, false)
+                 |> assign(:errors, %{general: ["Account created but failed to send OTP email. Please try resending."]})
+                 |> push_navigate(to: ~p"/otp_verify/#{user.id}")}
+            end
 
-          {:error, _changeset} ->
+          {:error, changeset} ->
+            Logger.error("Failed to generate OTP: #{inspect(changeset)}")
             {:noreply,
              socket
              |> assign(:loading, false)
@@ -138,6 +146,12 @@ defmodule PrzmaWeb.AuthLive.Register do
               <p class="mt-1 text-sm text-red-600"><%= List.first(error) %></p>
             <% end %>
           </div>
+
+          <%= if error = @errors[:general] do %>
+            <div class="p-4 bg-red-50 border border-red-200 rounded-md">
+              <p class="text-sm text-red-600"><%= List.first(error) %></p>
+            </div>
+          <% end %>
 
           <.button type="submit" disabled={@loading} class="w-full" phx-disable-with="Creating account...">
             <%= if @loading do %>

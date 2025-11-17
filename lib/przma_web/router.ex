@@ -159,9 +159,19 @@ defmodule PrzmaWeb.Router do
     live "/auth/login", AuthLive.Login
     live "/auth/register", AuthLive.Register
     live "/auth/reset-password", AuthLive.ResetPassword
-    live "/otp_verify/:user_id", OTPVerifyLive, :show 
+    live "/otp_verify/:user_id", OTPVerifyLive, :show
     live "/dashboard", DashboardLive, :index
 
+  end
+
+    # Add this block for development email preview - SEPARATE scope
+  if Mix.env() == :dev do
+    scope "/dev" do
+      pipe_through :browser
+
+      # Visit http://localhost:4000/dev/mailbox to see sent emails
+      forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
   end
 
   # ============================================================================

@@ -22,6 +22,9 @@ defmodule Przma.Application do
       # Database
       Przma.Repo,
 
+      #otp verfiy service
+      {Finch, name: Swoosh.Finch},
+
       # PubSub for real-time updates
       {Phoenix.PubSub, name: Przma.PubSub},
 
@@ -42,9 +45,6 @@ defmodule Przma.Application do
 
       # Cluster coordination (if distributed)
       # {Cluster.Supervisor, [topologies(), [name: Przma.ClusterSupervisor]]},
-
-      #otp verfiy service
-      {Finch, name: Przma.Finch},
     ]
 
     opts = [strategy: :one_for_one, name: Przma.Supervisor]
